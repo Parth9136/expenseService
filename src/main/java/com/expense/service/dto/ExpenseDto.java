@@ -36,6 +36,15 @@ public class ExpenseDto {
     @JsonProperty("currency")
     private String currency;
 
+    @JsonProperty("transaction_type")
+    private String transactionType;
+
+    @JsonProperty("platform")
+    private String platform;
+
+    @JsonProperty("category")
+    private String category;
+
     @JsonProperty("created_at")
     private Timestamp createdAt;
 }

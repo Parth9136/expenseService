@@ -11,4 +11,6 @@ public interface ExpenseService {
     ExpenseDto updateExpense(ExpenseDto expenseDto);
 
     List<ExpenseDto> getExpenses(String userId);
+
+    boolean deleteExpense(String userId, String externalId);
 }

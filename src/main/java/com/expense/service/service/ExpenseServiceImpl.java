@@ -3,10 +3,10 @@ package com.expense.service.service;
 import com.expense.service.dto.ExpenseDto;
 import com.expense.service.entity.Expense;
 import com.expense.service.repository.ExpenseRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Objects;
@@ -18,11 +18,11 @@ public class ExpenseServiceImpl implements ExpenseService {
     private static final Logger log = LoggerFactory.getLogger(ExpenseServiceImpl.class);
 
     private final ExpenseRepository expenseRepository;
-    private final ObjectMapper objectMapper;
+    private final SplitService splitService;
 
-    public ExpenseServiceImpl(ExpenseRepository expenseRepository, ObjectMapper objectMapper) {
+    public ExpenseServiceImpl(ExpenseRepository expenseRepository, SplitService splitService) {
         this.expenseRepository = expenseRepository;
-        this.objectMapper = objectMapper;
+        this.splitService = splitService;
     }
 
     @Override
@@ -36,6 +36,19 @@ public class ExpenseServiceImpl implements ExpenseService {
 
         Expense expense = mapToEntity(expenseDto);
         Expense saved = expenseRepository.save(expense);
+
+        // Incoming money -> try to auto-settle matching pending split dues from friends
+        if ("credit".equalsIgnoreCase(saved.getTransactionType()) && saved.getUserId() != null) {
+            try {
+                int settled = splitService.autoSettleFromCredit(saved.getUserId(), saved.getAmount(), saved.getMerchant());
+                if (settled > 0) {
+                    log.info("Credit expense {} auto-settled {} split share(s)", saved.getExternalId(), settled);
+                }
+            } catch (Exception ex) {
+                log.warn("Auto-settlement check failed (expense still saved): {}", ex.getMessage());
+            }
+        }
+
         return mapToDto(saved);
     }
 
@@ -64,6 +77,15 @@ public class ExpenseServiceImpl implements ExpenseService {
         if (expenseDto.getCreatedAt() != null) {
             expense.setCreatedAt(expenseDto.getCreatedAt());
         }
+        if (expenseDto.getTransactionType() != null) {
+            expense.setTransactionType(expenseDto.getTransactionType());
+        }
+        if (expenseDto.getPlatform() != null) {
+            expense.setPlatform(expenseDto.getPlatform());
+        }
+        if (expenseDto.getCategory() != null) {
+            expense.setCategory(expenseDto.getCategory());
+        }
 
         Expense saved = expenseRepository.save(expense);
         return mapToDto(saved);
@@ -77,9 +99,29 @@ public class ExpenseServiceImpl implements ExpenseService {
                 .toList();
     }
 
+    @Override
+    @Transactional
+    public boolean deleteExpense(String userId, String externalId) {
+        Optional<Expense> found = expenseRepository.findByUserIdAndExternalId(userId, externalId);
+        if (found.isEmpty()) {
+            return false;
+        }
+        expenseRepository.delete(found.get());
+        return true;
+    }
+
     private void setDefaults(ExpenseDto expenseDto) {
         if (Objects.isNull(expenseDto.getCurrency()) || expenseDto.getCurrency().isBlank()) {
             expenseDto.setCurrency("INR");
+        }
+        if (Objects.isNull(expenseDto.getTransactionType()) || expenseDto.getTransactionType().isBlank()) {
+            expenseDto.setTransactionType("debit");
+        }
+        if (Objects.isNull(expenseDto.getCategory()) || expenseDto.getCategory().isBlank()) {
+            expenseDto.setCategory("Other");
+        }
+        if (Objects.isNull(expenseDto.getPlatform()) || expenseDto.getPlatform().isBlank()) {
+            expenseDto.setPlatform("Bank");
         }
     }
 
@@ -90,6 +132,9 @@ public class ExpenseServiceImpl implements ExpenseService {
                 .amount(dto.getAmount())
                 .merchant(dto.getMerchant())
                 .currency(dto.getCurrency())
+                .transactionType(dto.getTransactionType())
+                .platform(dto.getPlatform())
+                .category(dto.getCategory())
                 .createdAt(dto.getCreatedAt())
                 .build();
     }
@@ -101,6 +146,9 @@ public class ExpenseServiceImpl implements ExpenseService {
                 .amount(entity.getAmount())
                 .merchant(entity.getMerchant())
                 .currency(entity.getCurrency())
+                .transactionType(entity.getTransactionType())
+                .platform(entity.getPlatform())
+                .category(entity.getCategory())
                 .createdAt(entity.getCreatedAt())
                 .build();
     }

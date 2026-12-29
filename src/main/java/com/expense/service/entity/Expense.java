@@ -45,6 +45,15 @@ public class Expense {
     @Column(name = "currency")
     private String currency;
 
+    @Column(name = "transaction_type")
+    private String transactionType;
+
+    @Column(name = "platform")
+    private String platform;
+
+    @Column(name = "category")
+    private String category;
+
     @Column(name = "created_at")
     private Timestamp createdAt;
 
@@ -58,6 +67,15 @@ public class Expense {
         }
         if (this.currency == null || this.currency.isBlank()) {
             this.currency = "INR";
+        }
+        if (this.transactionType == null || this.transactionType.isBlank()) {
+            this.transactionType = "debit";
+        }
+        if (this.category == null || this.category.isBlank()) {
+            this.category = "Other";
+        }
+        if (this.platform == null || this.platform.isBlank()) {
+            this.platform = "Bank";
         }
     }
 }
