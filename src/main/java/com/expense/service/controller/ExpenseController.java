@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/expense/v1")
@@ -52,5 +53,15 @@ public class ExpenseController {
         } catch (Exception ex) {
             return new ResponseEntity<>(HttpStatus.BAD_REQUEST);
         }
+    }
+
+    @DeleteMapping("/deleteExpense")
+    public ResponseEntity<?> deleteExpense(@RequestParam("user_id") String userId,
+                                           @RequestParam("external_id") String externalId) {
+        boolean deleted = expenseService.deleteExpense(userId, externalId);
+        if (deleted) {
+            return ResponseEntity.ok(Map.of("deleted", true));
+        }
+        return new ResponseEntity<>(HttpStatus.NOT_FOUND);
     }
 }
